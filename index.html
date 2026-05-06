@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>米奇妙妙妙屋之玉山我來了</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        forest: {
+                            light: '#E8F5E9',
+                            DEFAULT: '#4CAF50',
+                            dark: '#2E7D32',
+                            text: '#1B5E20'
+                        },
+                        earth: {
+                            light: '#D7CCC8',
+                            bg: '#E6D1B1', 
+                            DEFAULT: '#8D6E63',
+                            dark: '#5D4037',
+                            text: '#4E342E'
+                        }
+                    },
+                    fontFamily: {
+                        'cute': ['"M PLUS Rounded 1c"', 'cursive', 'sans-serif'],
+                        'body': ['"微軟正黑體"', '"Microsoft JhengHei"', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: '微軟正黑體', 'Microsoft JhengHei', sans-serif;
+            background-color: #E6D1B1;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        /* Textured Header */
+        .header-texture {
+            background-image: 
+                linear-gradient(rgba(27, 94, 32, 0.75), rgba(46, 125, 50, 0.85)),
+                url('https://images.unsplash.com/photo-1511497584788-876760111969?q=80&w=2000&auto=format&fit=crop');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+
+        /* Cleared Title Text */
+        .cute-title {
+            font-family: 'M PLUS Rounded 1c', cursive;
+            color: #ffffff;
+            text-shadow: 
+                -2px -2px 0 #1B5E20,  
+                 2px -2px 0 #1B5E20,
+                -2px  2px 0 #1B5E20,
+                 2px  2px 0 #1B5E20,
+                 4px  4px 8px rgba(0,0,0,0.6);
+            letter-spacing: 2px;
+        }
+
+        /* Responsive Map */
+        #map {
+            width: 100%;
+            height: 55vh;
+            min-height: 400px;
+            max-height: 650px;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            border: 4px solid #fff;
+            z-index: 10;
+        }
+        @media (min-width: 1024px) {
+            #map { height: 600px; }
+        }
+
+        /* Mascot Animation */
+        .mascot-container {
+            position: fixed;
+            bottom: 1rem;
+            right: 1rem;
+            z-index: 50;
+            cursor: pointer;
+        }
+        @media (min-width: 768px) {
+            .mascot-container { bottom: 2rem; right: 2rem; }
+        }
+        
+        .mascot-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        /* Cute Crown Animation for Yushan */
+        .cute-crown {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            width: 28px;
+            margin-left: -14px;
+            margin-bottom: -2px;
+            text-align: center;
+            font-size: 28px;
+            filter: drop-shadow(0 0 8px rgba(255, 215, 0, 0.8));
+            animation: crownGlow 1.5s ease-in-out infinite alternate;
+            z-index: 30;
+            pointer-events: none;
+            transform-origin: center bottom;
+        }
+
+        @keyframes crownGlow {
+            from { 
+                filter: drop-shadow(0 0 5px rgba(255, 215, 0, 0.6)) drop-shadow(0 0 10px rgba(255, 165, 0, 0.5)); 
+                transform: scale(1) rotate(-5deg); 
+            }
+            to { 
+                filter: drop-shadow(0 0 15px rgba(255, 215, 0, 1)) drop-shadow(0 0 25px rgba(255, 165, 0, 0.9)); 
+                transform: scale(1.15) rotate(5deg) translateY(-2px); 
+            }
+        }
+
+        /* Custom Transparent Tooltip to perfectly display our capsules */
+        .transparent-tooltip {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            overflow: visible !important;
+        }
+        .leaflet-tooltip-left.transparent-tooltip::before,
+        .leaflet-tooltip-right.transparent-tooltip::before,
+        .leaflet-tooltip-top.transparent-tooltip::before,
+        .leaflet-tooltip-bottom.transparent-tooltip::before {
+            display: none !important;
+        }
+
+        .speech-bubble {
+            position: absolute;
+            bottom: 100%;
+            right: 50%;
+            transform: translateX(20%);
+            background: #fff;
+            border: 2px solid #5D4037;
+            border-radius: 12px;
+            padding: 6px 10px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #5D4037;
+            white-space: nowrap;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            right: 20px;
+            border-width: 8px 8px 0;
+            border-style: solid;
+            border-color: #5D4037 transparent transparent transparent;
+        }
+
+        .timeline-dot::before {
+            content: '';
+            position: absolute;
+            left: 0.75rem;
+            top: 2rem;
+            bottom: -1rem;
+            width: 2px;
+            background-color: #5D4037;
+            opacity: 0.3;
+            z-index: 0;
+        }
+    </style>
+</head>
+<body class="text-earth-text pb-20">
+
+    <!-- Header with Texture -->
+    <header class="header-texture text-white py-10 md:py-12 relative shadow-lg">
+        <div class="container mx-auto px-4 text-center relative z-10">
+            <h1 class="cute-title text-3xl md:text-5xl lg:text-6xl mb-4 leading-tight">
+                <i class="fa-solid fa-mountain-sun mr-1 md:mr-2 text-yellow-300 drop-shadow-md"></i>
+                米奇妙妙妙屋之玉山我來了
+            </h1>
+            <p class="text-sm md:text-xl text-white font-bold tracking-widest bg-black/40 inline-block px-4 py-1.5 md:px-6 md:py-2 rounded-full border border-white/40 shadow-sm backdrop-blur-sm">
+                三天兩夜・Eunice、Eva、Rudy、Kevin、Willy自駕征服台灣最高峰
+            </p>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-3 md:px-4 py-6 md:py-8">
+        <div class="flex flex-col lg:flex-row gap-6 md:gap-8">
+            
+            <!-- Itinerary Section -->
+            <div class="w-full lg:w-1/2 space-y-6">
+                <h2 class="text-xl md:text-2xl font-bold text-earth-dark flex items-center border-b-2 border-earth-dark pb-2">
+                    <i class="fa-solid fa-calendar-days mr-3"></i> 行程詳情
+                </h2>
+
+                <!-- Day 1 -->
+                <div class="bg-white/90 backdrop-blur rounded-2xl shadow-md p-4 md:p-6 border-l-8 border-orange-400 relative">
+                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start mb-5 gap-3">
+                        <h3 class="text-lg md:text-xl font-bold text-earth-dark">Day 1: 南下嘉義之旅</h3>
+                        <div class="flex flex-row sm:flex-col gap-2 items-center sm:items-end w-full sm:w-auto justify-between sm:justify-start">
+                            <span class="bg-orange-400 text-white px-3 py-1 rounded-full text-xs font-bold shadow-sm">嘉義市區</span>
+                            <a href="https://www.google.com/maps/dir/新竹市雙子星置地廣場/嘉義市文化路夜市/檜意森活村/嘉義市文化路夜市" target="_blank" class="text-xs bg-blue-100 hover:bg-blue-200 text-blue-800 px-3 py-1.5 rounded-md font-bold transition flex items-center border border-blue-300 active:scale-95">
+                                <i class="fa-solid fa-location-arrow mr-1"></i> 完整路線導航
+                            </a>
+                        </div>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="flex relative timeline-item">
+                            <div class="timeline-dot w-8 flex justify-center mt-1">
+                                <div class="w-6 h-6 rounded-full bg-orange-400 text-white flex items-center justify-center text-xs z-10"><i class="fa-solid fa-car"></i></div>
+                            </div>
+                            <div class="ml-3 md:ml-4 w-full">
+                                <div class="flex items-center gap-2 mb-1"><span class="bg-orange-100 text-orange-700 text-xs font-bold px-2 py-0.5 rounded">09:00</span><p class="font-bold text-sm md:text-base">新竹市雙子星置地廣場</p></div>
+                                <p class="text-xs md:text-sm text-gray-600">五人小隊集合完畢，自駕行駛國道南下，避開車潮尖峰。</p>
+                                <div class="mt-3 mb-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-[11px] md:text-xs font-bold border border-orange-200 shadow-sm relative z-10">
+                                    <i class="fa-solid fa-car"></i> 駕車移動
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex relative timeline-item">
+                            <div class="timeline-dot w-8 flex justify-center mt-1">
+                                <div class="w-6 h-6 rounded-full bg-orange-400 text-white flex items-center justify-center text-xs z-10"><i class="fa-solid fa-utensils"></i></div>
+                            </div>
+                            <div class="ml-3 md:ml-4 w-full">
+                                <div class="flex items-center gap-2 mb-1"><span class="bg-orange-100 text-orange-700 text-xs font-bold px-2 py-0.5 rounded">12:00</span><p class="font-bold text-sm md:text-base">嘉義市區吃爆雞肉飯</p></div>
+                                <p class="text-xs md:text-sm text-gray-600">抵達嘉義，先吃爆在地著名的火雞肉飯，補充滿滿能量！</p>
+                                <div class="mt-3 mb-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-[11px] md:text-xs font-bold border border-orange-200 shadow-sm relative z-10">
+                                    <i class="fa-solid fa-car"></i> 駕車移動
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex relative timeline-item">
+                            <div class="timeline-dot w-8 flex justify-center mt-1">
+                                <div class="w-6 h-6 rounded-full bg-orange-400 text-white flex items-center justify-center text-xs z-10"><i class="fa-brands fa-pagelines"></i></div>
+                            </div>
+                            <div class="ml-3 md:ml-4 w-full">
+                                <div class="flex items-center gap-2 mb-1"><span class="bg-orange-100 text-orange-700 text-xs font-bold px-2 py-0.5 rounded">14:00</span><p class="font-bold text-sm md:text-base">檜意森活村與裝備採買</p></div>
+                                <p class="text-xs md:text-sm text-gray-600">漫步日式木造建築群，享受午後時光，順便逛街補齊缺少的登山小裝備與行動糧。</p>
+                                <div class="mt-3 mb-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-[11px] md:text-xs font-bold border border-orange-200 shadow-sm relative z-10">
+                                    <i class="fa-solid fa-car"></i> 駕車移動
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex relative timeline-item">
+                            <div class="timeline-dot w-8 flex justify-center mt-1">
+                                <div class="w-6 h-6 rounded-full bg-orange-400 text-white flex items-center justify-center text-xs z-10"><i class="fa-solid fa-bed"></i></div>
+                            </div>
+                            <div class="ml-3 md:ml-4 w-full">
+                                <div class="flex items-center gap-2 mb-1"><span class="bg-orange-100 text-orange-700 text-xs font-bold px-2 py-0.5 rounded">17:00</span><p class="font-bold text-sm md:text-base">文化路夜市 & 嘉義住宿</p></div>
+                                <p class="text-xs md:text-sm text-gray-600">晚上逛夜市輕鬆一下，早點休息，明天需早起前進山區。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Day 2 -->
+                <div class="bg-white/90 backdrop-blur rounded-2xl shadow-md p-4 md:p-6 border-l-8 border-forest">
+                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start mb-5 gap-3">
+                        <h3 class="text-lg md:text-xl font-bold text-earth-dark">Day 2: 深入塔塔加</h3>
+                        <div class="flex flex-row sm:flex-col gap-2 items-center sm:items-end w-full sm:w-auto justify-between sm:justify-start">
+                            <span class="bg-forest text-white px-3 py-1 rounded-full text-xs font-bold shadow-sm">排雲山莊</span>
+                            <a href="https://www.google.com/maps/dir/嘉義市文化路夜市/上東埔停車場" target="_blank" class="text-xs bg-blue-100 hover:bg-blue-200 text-blue-800 px-3 py-1.5 rounded-md font-bold transition flex items-center border border-blue-300 active:scale-95">
+                                <i class="fa-solid fa-location-arrow mr-1"></i> 完整路線導航
+                            </a>
+                        </div>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="flex relative timeline-item">
+                            <div class="timeline-dot w-8 flex justify-center mt-1">
+                                <div class="w-6 h-6 rounded-full bg-forest text-white flex items-center justify-center text-xs z-10"><i class="fa-solid fa-hotel"></i></div>
+                            </div>
+                            <div class="ml-3 md:ml-4 w-full">
+                                <div class="flex items-center gap-2 mb-1"><span class="bg-green-100 text-green-700 text-xs font-bold px-2 py-0.5 rounded">06:00</span><p class="font-bold text-sm md:text-base">嘉義市區住宿</p></div>
+                                <p class="text-xs md:text-sm text-gray-600">早起退房，開車沿台18線阿里山公路蜿蜒上山。</p>
+                                <div class="mt-3 mb-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-50 text-green-700 text-[11px] md:text-xs font-bold border border-green-200 shadow-sm relative z-10">
+                                    <i class="fa-solid fa-car"></i> 駕車移動
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex relative timeline-item">
+                            <div class="timeline-dot w-8 flex justify-center mt-1">
+                                <div class="w-6 h-6 rounded-full bg-forest text-white flex items-center justify-center text-xs z-10"><i class="fa-solid fa-square-parking"></i></div>
+                            </div>
+                            <div class="ml-3 md:ml-4 w-full">
+                                <div class="flex items-center gap-2 mb-1"><span class="bg-green-100 text-green-700 text-xs font-bold px-2 py-0.5 rounded">08:00</span><p class="font-bold text-sm md:text-base">上東埔停車場</p></div>
+                                <p class="text-xs md:text-sm text-gray-600">抵達停車場停妥車輛，攜帶裝備前往排隊搭車。</p>
+                                <div class="mt-3 mb-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-50 text-green-700 text-[11px] md:text-xs font-bold border border-green-200 shadow-sm relative z-10">
+                                    <i class="fa-solid fa-van-shuttle"></i> 搭乘接駁車
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex relative timeline-item">
+                            <div class="timeline-dot w-8 flex justify-center mt-1">
+                                <div class="w-6 h-6 rounded-full bg-forest text-white flex items-center justify-center text-xs z-10"><i class="fa-solid fa-person-walking-luggage"></i></div>
+                            </div>
+                            <div class="ml-3 md:ml-4 w-full">
+                                <div class="flex items-center gap-2 mb-1"><span class="bg-green-100 text-green-700 text-xs font-bold px-2 py-0.5 rounded">08:30</span><p class="font-bold text-sm md:text-base">塔塔加登山口起登</p></div>
+                                <p class="text-xs md:text-sm text-gray-600">查驗入山證，正式踏上 8.5K 的玉山步道。</p>
+                                <p class="text-sm md:text-base text-red-600 font-bold mt-1.5 tracking-wide"><i class="fa-solid fa-route mr-1 text-red-600"></i> 路段長度：8.5 公里 ｜ 累積爬升：約 800 公尺</p>
+                                <div class="mt-3 mb-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-50 text-green-700 text-[11px] md:text-xs font-bold border border-green-200 shadow-sm relative z-10">
+                                    <i class="fa-solid fa-person-hiking"></i> 步行 (8.5K)
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex relative timeline-item">
+                            <div class="timeline-dot w-8 flex justify-center mt-1">
+                                <div class="w-6 h-6 rounded-full bg-forest text-white flex items-center justify-center text-xs z-10"><i class="fa-solid fa-home"></i></div>
+                            </div>
+                            <div class="ml-3 md:ml-4 w-full">
+                                <div class="flex items-center gap-2 mb-1"><span class="bg-green-100 text-green-700 text-xs font-bold px-2 py-0.5 rounded">14:30</span><p class="font-bold text-sm md:text-base">排雲山莊</p></div>
+                                <p class="text-xs md:text-sm text-gray-600">抵達海拔 3402 公尺的基地營！放妥重裝、領取睡袋，好好休息適應高海拔。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Day 3 -->
+                <div class="bg-white/90 backdrop-blur rounded-2xl shadow-md p-4 md:p-6 border-l-8 border-blue-500">
+                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start mb-5 gap-3">
+                        <h3 class="text-lg md:text-xl font-bold text-earth-dark">Day 3: 登頂與歸途</h3>
+                        <div class="flex flex-row sm:flex-col gap-2 items-center sm:items-end w-full sm:w-auto justify-between sm:justify-start">
+                            <span class="bg-blue-500 text-white px-3 py-1 rounded-full text-xs font-bold shadow-sm">玉山主峰</span>
+                            <a href="https://www.google.com/maps/dir/上東埔停車場/南投縣水里鄉/新竹市雙子星置地廣場" target="_blank" class="text-xs bg-blue-100 hover:bg-blue-200 text-blue-800 px-3 py-1.5 rounded-md font-bold transition flex items-center border border-blue-300 active:scale-95">
+                                <i class="fa-solid fa-location-arrow mr-1"></i> 最短回程導航
+                            </a>
+                        </div>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="flex relative timeline-item">
+                            <div class="timeline-dot w-8 flex justify-center mt-1">
+                                <div class="w-6 h-6 rounded-full bg-blue-500 text-white flex items-center justify-center text-xs z-10"><i class="fa-solid fa-moon"></i></div>
+                            </div>
+                            <div class="ml-3 md:ml-4 w-full">
+                                <div class="flex items-center gap-2 mb-1"><span class="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded">02:00</span><p class="font-bold text-sm md:text-base">排雲山莊</p></div>
+                                <p class="text-xs md:text-sm text-gray-600">凌晨戴上頭燈，迎接最後 2.4K 的碎石陡坡挑戰。</p>
+                                <p class="text-sm md:text-base text-red-600 font-bold mt-1.5 tracking-wide"><i class="fa-solid fa-route mr-1 text-red-600"></i> 路段長度：2.4 公里 ｜ 累積爬升：約 550 公尺</p>
+                                <div class="mt-3 mb-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] md:text-xs font-bold border border-blue-200 shadow-sm relative z-10">
+                                    <i class="fa-solid fa-person-hiking"></i> 步行攻頂 (2.4K)
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex relative timeline-item">
+                            <div class="timeline-dot w-8 flex justify-center mt-1">
+                                <div class="w-6 h-6 rounded-full bg-blue-500 text-white flex items-center justify-center text-xs z-10"><i class="fa-solid fa-crown text-yellow-300"></i></div>
+                            </div>
+                            <div class="ml-3 md:ml-4 w-full">
+                                <div class="flex items-center gap-2 mb-1"><span class="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded">05:00</span><p class="font-bold text-sm md:text-base">玉山主峰 (3952m)</p></div>
+                                <p class="text-xs md:text-sm text-gray-600">看日出，與 3952m 石碑合影！隨後下山至排雲山莊拿裝備，一路折返。</p>
+                                <p class="text-sm md:text-base text-red-600 font-bold mt-1.5 tracking-wide"><i class="fa-solid fa-route mr-1 text-red-600"></i> 路段長度：10.9 公里 ｜ 累積下降：約 1350 公尺</p>
+                                <div class="mt-3 mb-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] md:text-xs font-bold border border-blue-200 shadow-sm relative z-10">
+                                    <i class="fa-solid fa-person-hiking"></i> 步行下撤 (10.9K)
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex relative timeline-item">
+                            <div class="timeline-dot w-8 flex justify-center mt-1">
+                                <div class="w-6 h-6 rounded-full bg-gray-600 text-white flex items-center justify-center text-xs z-10"><i class="fa-solid fa-map-pin"></i></div>
+                            </div>
+                            <div class="ml-3 md:ml-4 w-full">
+                                <div class="flex items-center gap-2 mb-1"><span class="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded">13:00</span><p class="font-bold text-sm md:text-base">塔塔加登山口</p></div>
+                                <p class="text-xs md:text-sm text-gray-600">平安下撤抵達登山口，準備搭車。</p>
+                                <div class="mt-3 mb-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] md:text-xs font-bold border border-blue-200 shadow-sm relative z-10">
+                                    <i class="fa-solid fa-van-shuttle"></i> 搭乘接駁車
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex relative timeline-item">
+                            <div class="timeline-dot w-8 flex justify-center mt-1">
+                                <div class="w-6 h-6 rounded-full bg-gray-600 text-white flex items-center justify-center text-xs z-10"><i class="fa-solid fa-square-parking"></i></div>
+                            </div>
+                            <div class="ml-3 md:ml-4 w-full">
+                                <div class="flex items-center gap-2 mb-1"><span class="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded">13:30</span><p class="font-bold text-sm md:text-base">上東埔停車場</p></div>
+                                <p class="text-xs md:text-sm text-gray-600">整理裝備上車，準備賦歸。</p>
+                                <div class="mt-3 mb-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] md:text-xs font-bold border border-blue-200 shadow-sm relative z-10">
+                                    <i class="fa-solid fa-car"></i> 駕車 (直線至水里接國3)
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex relative timeline-item">
+                            <div class="timeline-dot w-8 flex justify-center mt-1">
+                                <div class="w-6 h-6 rounded-full bg-blue-500 text-white flex items-center justify-center text-xs z-10"><i class="fa-solid fa-flag-checkered"></i></div>
+                            </div>
+                            <div class="ml-3 md:ml-4 w-full">
+                                <div class="flex items-center gap-2 mb-1"><span class="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded">18:00</span><p class="font-bold text-sm md:text-base">新竹市雙子星置地廣場</p></div>
+                                <p class="text-xs md:text-sm text-gray-600">五人小隊平安返回溫暖的家，任務圓滿完成！</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Map Section -->
+            <div class="w-full lg:w-1/2">
+                <div class="sticky top-4 md:top-6 relative">
+                    <div class="bg-white p-2 md:p-3 rounded-2xl shadow-xl relative overflow-hidden">
+                        
+                        <!-- Map Loading Overlay -->
+                        <div id="map-loading" class="absolute inset-0 z-[400] flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm transition-opacity duration-500">
+                            <i class="fa-solid fa-route fa-beat text-4xl text-forest mb-3"></i>
+                            <p class="font-bold text-earth-dark text-sm md:text-base">正在繪製精準的實際道路曲線...</p>
+                        </div>
+
+                        <div id="map"></div>
+                        
+                        <!-- Map Controls -->
+                        <div class="mt-3 md:mt-4 grid grid-cols-2 md:flex md:flex-wrap justify-center gap-2 md:gap-4 px-1">
+                            <button onclick="zoomTo('all')" class="bg-gray-700 text-white px-3 py-2 md:px-5 md:py-2 rounded-xl hover:bg-black transition-all text-xs md:text-sm font-bold shadow-md active:scale-95 col-span-2 md:col-span-1">顯示全部路線</button>
+                            <button onclick="zoomTo('day1')" class="bg-orange-500 text-white px-3 py-2 md:px-5 md:py-2 rounded-xl hover:bg-orange-600 transition-all text-xs md:text-sm font-bold shadow-md active:scale-95">第一天</button>
+                            <button onclick="zoomTo('day2')" class="bg-forest text-white px-3 py-2 md:px-5 md:py-2 rounded-xl hover:bg-forest-dark transition-all text-xs md:text-sm font-bold shadow-md active:scale-95">第二天</button>
+                            <button onclick="zoomTo('day3')" class="bg-blue-500 text-white px-3 py-2 md:px-5 md:py-2 rounded-xl hover:bg-blue-600 transition-all text-xs md:text-sm font-bold shadow-md active:scale-95 col-span-2 md:col-span-1">第三天</button>
+                        </div>
+                        <p class="text-center mt-2 md:mt-3 text-[10px] md:text-xs text-gray-500 font-bold"><i class="fa-solid fa-circle-info mr-1"></i> 地圖圖層：Google 全球影像 (每個行程點皆已清楚標記)</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Mascot Button -->
+    <div class="mascot-container mascot-float" onclick="openModal()">
+        <div class="speech-bubble hidden sm:block">出發前請看我！</div>
+        <div class="w-16 h-16 md:w-20 md:h-20 bg-earth shadow-2xl rounded-full flex items-center justify-center border-4 border-white text-3xl md:text-4xl hover:scale-110 transition-transform active:scale-95">
+            🐭
+        </div>
+    </div>
+
+    <!-- CheckList Mascot Modal -->
+    <div id="mascotModal" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-3 md:p-4">
+        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeModal()"></div>
+        <div id="modalContent" class="relative bg-white w-full max-w-2xl rounded-2xl md:rounded-3xl shadow-2xl border-4 border-earth p-4 md:p-8 transform transition-all max-h-[90vh] flex flex-col">
+            <button onclick="closeModal()" class="absolute top-2 right-3 md:top-4 md:right-4 text-gray-400 hover:text-red-500 text-2xl md:text-3xl transition-colors z-10 bg-white rounded-full">
+                <i class="fa-solid fa-circle-xmark"></i>
+            </button>
+            
+            <div class="flex items-center mb-4 md:mb-6 border-b-2 border-earth-light pb-3 md:pb-4 shrink-0">
+                <div class="w-12 h-12 md:w-16 md:h-16 bg-earth-light rounded-full flex items-center justify-center mr-3 md:mr-4 text-2xl md:text-3xl shadow-inner shrink-0">🐭</div>
+                <h3 class="text-xl md:text-2xl font-extrabold text-earth-dark font-body tracking-wide">登山小米奇的貼心提醒</h3>
+            </div>
+            
+            <div class="overflow-y-auto space-y-4 md:space-y-5 flex-1 pr-1 pb-2">
+                <!-- Precautions -->
+                <div class="bg-red-50 p-4 md:p-5 rounded-xl md:rounded-2xl border border-red-200">
+                    <h4 class="text-base md:text-lg font-bold text-red-700 mb-2 md:mb-3 flex items-center"><i class="fa-solid fa-triangle-exclamation mr-2"></i> 核心注意事項</h4>
+                    <ul class="text-xs md:text-sm space-y-2 md:space-y-3 text-red-900 font-medium leading-relaxed">
+                        <li class="flex items-start"><span class="mr-2 mt-0.5">🚗</span> <span><b>輪流駕駛：</b>路途遙遠，請大家輪流開車，避免疲勞駕駛喔~</span></li>
+                        <li class="flex items-start"><span class="mr-2 mt-0.5">🏃‍♂️</span> <span><b>事前體能訓練：</b>建議行前一個月，每週進行 3-5 公里慢跑，或背負 5-8 公斤背包進行階梯訓練，提升心肺能力與肌耐力。</span></li>
+                        <li class="flex items-start"><span class="mr-2 mt-0.5">🤢</span> <span><b>防範高山症：</b>前一晚請睡飽、過程中多喝水、步伐放慢。<b>如果有身體不適請立刻跟同伴反應，不要硬撐，得不償失。</b></span></li>
+                        <li class="flex items-start"><span class="mr-2 mt-0.5">🪪</span> <span><b>入山入園證件：</b>身分證正本必帶（於排雲管理站及山莊查驗使用）。</span></li>
+                    </ul>
+                </div>
+                
+                <!-- Detailed Equipment List -->
+                <div class="bg-forest-light p-4 md:p-5 rounded-xl md:rounded-2xl border border-green-200">
+                    <h4 class="text-base md:text-lg font-bold text-forest-dark mb-2 md:mb-3 flex items-center"><i class="fa-solid fa-list-check mr-2"></i> 詳細行前檢查清單</h4>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4 text-xs md:text-sm text-forest-text">
+                        <div class="space-y-3">
+                            <div class="bg-white/80 md:bg-white/60 p-3 rounded-lg shadow-sm md:shadow-none">
+                                <h5 class="font-bold border-b border-forest-text/20 mb-2 pb-1 text-forest-dark"><i class="fa-solid fa-shirt mr-1"></i> 衣物穿搭</h5>
+                                <ul class="list-disc pl-4 space-y-1 text-xs">
+                                    <li>排汗內層 (不可穿棉質)</li>
+                                    <li>保暖中層 (羽絨或刷毛)</li>
+                                    <li>防風防水外層 (Gore-Tex等)</li>
+                                    <li>保暖毛帽、遮陽帽、手套</li>
+                                    <li>厚底登山襪、高筒登山鞋</li>
+                                </ul>
+                            </div>
+                            <div class="bg-white/80 md:bg-white/60 p-3 rounded-lg shadow-sm md:shadow-none">
+                                <h5 class="font-bold border-b border-forest-text/20 mb-2 pb-1 text-forest-dark"><i class="fa-solid fa-pills mr-1"></i> 藥品與其他</h5>
+                                <ul class="list-disc pl-4 space-y-1 text-xs">
+                                    <li>個人常備藥物、丹木斯(預防)</li>
+                                    <li>急救小包 (OK繃、優碘)</li>
+                                    <li>防曬乳、護唇膏、衛生紙</li>
+                                    <li>大型垃圾袋 (防水包裝用)</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="space-y-3">
+                            <div class="bg-white/80 md:bg-white/60 p-3 rounded-lg shadow-sm md:shadow-none">
+                                <h5 class="font-bold border-b border-forest-text/20 mb-2 pb-1 text-forest-dark"><i class="fa-solid fa-toolbox mr-1"></i> 必備裝備</h5>
+                                <ul class="list-disc pl-4 space-y-1 text-xs">
+                                    <li>30-40L 登山背包 (含防雨罩)</li>
+                                    <li><b>頭燈</b>及備用電池 (攻頂必備)</li>
+                                    <li>登山杖 (建議雙杖減輕膝蓋負擔)</li>
+                                    <li>行動電源與充電線</li>
+                                    <li>環保餐具 (排雲山莊供餐使用)</li>
+                                </ul>
+                            </div>
+                            <div class="bg-white/80 md:bg-white/60 p-3 rounded-lg shadow-sm md:shadow-none">
+                                <h5 class="font-bold border-b border-forest-text/20 mb-2 pb-1 text-forest-dark"><i class="fa-solid fa-cookie-bite mr-1"></i> 糧食飲水</h5>
+                                <ul class="list-disc pl-4 space-y-1 text-xs">
+                                    <li>行動水 (至少 1.5 - 2 公升)</li>
+                                    <li>高熱量行動糧 (巧克力、堅果)</li>
+                                    <li>鹽糖或電解質錠 (預防抽筋)</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <button onclick="closeModal()" class="w-full mt-4 bg-earth hover:bg-earth-dark text-white font-bold py-3 md:py-4 rounded-xl transition-all shadow-lg text-base md:text-lg shrink-0 active:scale-95">
+                <i class="fa-solid fa-check-circle mr-1"></i> 準備萬全，出發！
+            </button>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        let map, layers = {};
+
+        // 終極雙重導航 API + 防繞路防呆機制 (僅用於駕車路段)
+        async function fetchRealRoute(coordsArray, profile, fallbackArray) {
+            const coordsString = coordsArray.map(c => `${c[1]},${c[0]}`).join(';');
+            
+            // 優先使用 OpenStreetMap 的專屬車用導航
+            let domain1 = profile === 'driving' ? 'routing.openstreetmap.de/routed-car/route/v1/driving' : 'routing.openstreetmap.de/routed-foot/route/v1/foot';
+            let domain2 = `router.project-osrm.org/route/v1/${profile}`;
+
+            const urls = [
+                `https://${domain1}/${coordsString}?overview=full&geometries=geojson`,
+                `https://${domain2}/${coordsString}?overview=full&geometries=geojson`
+            ];
+
+            for (const url of urls) {
+                try {
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 4000);
+                    const response = await fetch(url, { signal: controller.signal });
+                    clearTimeout(timeoutId);
+                    
+                    if (response.ok) {
+                        const data = await response.json();
+                        if (data.code === 'Ok' && data.routes.length > 0) {
+                            const route = data.routes[0];
+                            if (profile === 'driving' && coordsArray.length >= 6 && route.distance > 240000) {
+                                console.warn("偵測到 API 繞遠路，強制切換高精度手動軌跡");
+                                continue; 
+                            }
+                            return route.geometry.coordinates.map(coord => [coord[1], coord[0]]);
+                        }
+                    }
+                } catch (e) {
+                    console.warn("導航伺服器連線異常，嘗試備援...");
+                }
+            }
+            return fallbackArray;
+        }
+
+        document.addEventListener('DOMContentLoaded', async function() {
+            const isMobile = window.innerWidth < 768;
+            map = L.map('map', {
+                center: [24.0, 121.0],
+                zoom: 8,
+                zoomControl: false,
+                tap: false
+            });
+            
+            L.control.zoom({ position: 'topright' }).addTo(map);
+
+            L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+                maxZoom: 20,
+                subdomains:['mt0','mt1','mt2','mt3'],
+                attribution: '&copy; Google Maps'
+            }).addTo(map);
+
+            // Itinerary Coordinates
+            const locs = {
+                hsinchu: [24.8066, 120.9686],
+                chiayi_food: [23.4795, 120.4495], 
+                hinoki: [23.4862, 120.4542],      
+                shangdongpu: [23.4878, 120.8845], // 上東埔停車場
+                tataka: [23.4739, 120.8953],      // 塔塔加登山口
+                paiyun: [23.4690, 120.9490],      // 排雲山莊
+                yushan: [23.4700, 120.9572],      // 玉山主峰
+                shuili: [23.8123, 120.8553]       // 水里
+            };
+
+            // 利用 Leaflet Tooltip 強大的防遮擋機制，替換掉原本呆板的 HTML
+            const createMarker = (latlng, color, num, text, dir = 'auto', showCrown = false) => {
+                const icon = L.divIcon({
+                    className: 'custom-dot-icon',
+                    html: `<div style="width: 16px; height: 16px; background: ${color}; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 5px rgba(0,0,0,0.5);"></div>`,
+                    iconSize: [16, 16],
+                    iconAnchor: [8, 8] // 錨點在圓點正中央
+                });
+
+                const crownHtml = showCrown ? `<div class="cute-crown">👑</div>` : '';
+                
+                // 將文字膠囊包裝成 tooltip 內容
+                const tooltipHtml = `
+                    <div style="position: relative; background: rgba(255,255,255,0.95); border: 2px solid ${color}; color: #333; padding: 3px 8px 3px 4px; border-radius: 20px; font-weight: 800; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 5px rgba(0,0,0,0.3); display: flex; align-items: center; gap: 6px;">
+                        ${crownHtml}
+                        <span style="background: ${color}; color: white; border-radius: 50%; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0;">${num}</span>
+                        <span>${text}</span>
+                    </div>
+                `;
+
+                const marker = L.marker(latlng, { icon: icon });
+
+                // 為不同的避讓方向計算 offset，確保不擋住 16px 的圓點
+                const offsetCalc = dir === 'top' ? [0, -8] : dir === 'bottom' ? [0, 8] : dir === 'left' ? [-8, 0] : dir === 'right' ? [8, 0] : [0, 0];
+
+                marker.bindTooltip(tooltipHtml, {
+                    permanent: true,
+                    direction: dir,
+                    className: 'transparent-tooltip',
+                    offset: offsetCalc
+                });
+
+                return marker;
+            };
+
+            // Fallback Arrays
+            const fallback1 = [locs.hsinchu, locs.chiayi_food, locs.hinoki, locs.chiayi_food];
+            const fallback2Drive = [locs.chiayi_food, [23.45, 120.60], [23.47, 120.65], locs.shangdongpu];
+            const fallback3Drive_Hwy3 = [locs.shuili, locs.hsinchu];
+            const fallbackShuttle = [locs.shangdongpu, locs.tataka];
+
+            // 呼叫 API 繪製實際駕車彎道，並新增「接駁車」路段的真實路線繪製
+            const [route1, route2Drive, route3Drive_Hwy3, routeShuttle] = await Promise.all([
+                fetchRealRoute([locs.hsinchu, locs.chiayi_food, locs.hinoki, locs.chiayi_food], 'driving', fallback1),
+                fetchRealRoute([locs.chiayi_food, [23.45, 120.60], [23.47, 120.65], locs.shangdongpu], 'driving', fallback2Drive),
+                fetchRealRoute([locs.shuili, [23.842, 120.682], [24.050, 120.665], locs.hsinchu], 'driving', fallback3Drive_Hwy3),
+                fetchRealRoute([locs.shangdongpu, locs.tataka], 'driving', fallbackShuttle) // 獲取接駁車實際路段
+            ]);
+
+            // 組裝第三天開車回程
+            const route3Drive = [locs.shangdongpu, locs.shuili, ...route3Drive_Hwy3];
+
+            // 繪製地圖圖層：指定預設方向，避免 Tooltip 遮住路線
+            
+            // 第一天：新竹 -> 嘉義
+            layers.day1 = L.featureGroup([
+                L.polyline(route1, {color: '#FF9800', weight: 5, opacity: 0.8}),
+                createMarker(locs.hsinchu, '#FF9800', 1, '新竹出發', 'right'),
+                createMarker(locs.hinoki, '#FF9800', 2, '檜意森活村', 'left'),
+                createMarker(locs.chiayi_food, '#FF9800', 3, '嘉義市區 (住宿)', 'right')
+            ]);
+
+            // 第二天：嘉義 -> 停車場 -> 登山口 -> 排雲山莊
+            layers.day2 = L.featureGroup([
+                // 駕車：嘉義 -> 停車場
+                L.polyline(route2Drive, {color: '#4CAF50', weight: 5, opacity: 0.8}),
+                // 接駁車：停車場 -> 登山口 (改用實際路線呈現)
+                L.polyline(routeShuttle, {color: '#4CAF50', weight: 5, opacity: 0.8}), 
+                // 步行：登山口 -> 排雲山莊 (保持虛線)
+                L.polyline([locs.tataka, locs.paiyun], {color: '#4CAF50', weight: 4, opacity: 0.8, dashArray: '5, 5'}), 
+                
+                createMarker(locs.chiayi_food, '#4CAF50', 1, '嘉義市區出發', 'left'),
+                createMarker(locs.shangdongpu, '#4CAF50', 2, '上東埔停車場', 'top'),
+                createMarker(locs.tataka, '#4CAF50', 3, '塔塔加登山口', 'bottom'),
+                createMarker(locs.paiyun, '#4CAF50', 4, '排雲山莊', 'right')
+            ]);
+
+            // 第三天：排雲山莊 -> 玉山主峰 -> 登山口 -> 停車場 -> 水里 -> 新竹
+            layers.day3 = L.featureGroup([
+                // 步行：排雲 <-> 玉山主峰 (保持虛線)
+                L.polyline([locs.paiyun, locs.yushan], {color: '#2196F3', weight: 4, opacity: 0.9, dashArray: '5, 5'}),
+                // 步行：排雲 -> 登山口 (保持虛線)
+                L.polyline([locs.paiyun, locs.tataka], {color: '#2196F3', weight: 4, opacity: 0.9, dashArray: '5, 5'}),
+                // 接駁車：登山口 -> 停車場 (改用實際路線呈現)
+                L.polyline(routeShuttle, {color: '#2196F3', weight: 5, opacity: 0.9}), 
+                // 駕車：停車場 -> 新竹
+                L.polyline(route3Drive, {color: '#2196F3', weight: 5, opacity: 0.9}),
+                
+                createMarker(locs.paiyun, '#2196F3', 1, '排雲起登', 'bottom'),
+                createMarker(locs.yushan, '#2196F3', 2, '玉山主峰 (3952m)', 'right', true), // 加入皇冠
+                createMarker(locs.tataka, '#2196F3', 3, '塔塔加登山口', 'bottom'),
+                createMarker(locs.shangdongpu, '#2196F3', 4, '上東埔停車場', 'left'),
+                createMarker(locs.shuili, '#2196F3', 5, '走新中橫直達水里', 'left'),
+                createMarker(locs.hsinchu, '#2196F3', 6, '抵達新竹', 'right')
+            ]);
+
+            layers.all = L.featureGroup([layers.day1, layers.day2, layers.day3]);
+            layers.all.addTo(map);
+            
+            // Adjust bounds based on screen size with extra horizontal padding for text capsules
+            const padX = isMobile ? 50 : 100;
+            const padY = isMobile ? 30 : 50;
+            map.fitBounds(layers.all.getBounds(), {
+                paddingTopLeft: [padX, padY],
+                paddingBottomRight: [padX, padY]
+            });
+            
+            // Hide loading overlay smoothly
+            const loadingOverlay = document.getElementById('map-loading');
+            loadingOverlay.style.opacity = '0';
+            setTimeout(() => { loadingOverlay.style.display = 'none'; }, 500);
+            
+            // Re-adjust map on window resize
+            window.addEventListener('resize', function() {
+                map.invalidateSize();
+            });
+        });
+
+        function zoomTo(day) {
+            const isMobile = window.innerWidth < 768;
+            
+            // 設定極大的左右預留 Padding，強迫地圖在放大時，將超出的文字膠囊一併縮放在畫面正中央
+            const padX = isMobile ? 60 : 130; 
+            const padY = isMobile ? 40 : 60;  
+
+            // 先移除地圖上所有的行程圖層
+            if (map.hasLayer(layers.all)) map.removeLayer(layers.all);
+            if (map.hasLayer(layers.day1)) map.removeLayer(layers.day1);
+            if (map.hasLayer(layers.day2)) map.removeLayer(layers.day2);
+            if (map.hasLayer(layers.day3)) map.removeLayer(layers.day3);
+
+            // 只將使用者選擇的那天 (或全部) 加回地圖顯示
+            layers[day].addTo(map);
+
+            // 縮放至該圖層範圍，且受到 Padding 保護絕不切到文字
+            map.fitBounds(layers[day].getBounds(), {
+                paddingTopLeft: [padX, padY],
+                paddingBottomRight: [padX, padY], 
+                animate: true
+            });
+            
+            if(isMobile) {
+                const mapEl = document.getElementById('map');
+                const rect = mapEl.getBoundingClientRect();
+                if(rect.top < 0 || rect.bottom > window.innerHeight) {
+                    mapEl.scrollIntoView({behavior: "smooth", block: "center"});
+                }
+            }
+        }
+
+        // Mascot Modal Functions
+        function openModal() { document.getElementById('mascotModal').classList.remove('hidden'); }
+        function closeModal() { document.getElementById('mascotModal').classList.add('hidden'); }
+    </script>
+</body>
+</html>
